@@ -25,6 +25,8 @@ export const SETTINGS = [
     about: "The model, context, cost, folder and branch above the reply box." },
   { key: "compact_workspaces", title: "Compact workspace rows", choices: [["off", "Off", "off"], ["on", "On", "on"]],
     about: "Reduce the space between workspaces in the sidebar." },
+  { key: "expandable_workspaces", title: "Expandable workspaces", choices: [["off", "Off", "off"], ["on", "On", "on"]],
+    about: "Click a workspace's initials to show or hide its agents. Click an agent to open its chat." },
   { key: "remote_helper", title: "Helper on other machines", choices: [["ask", "Ask", "ask"], ["never", "Never", "never"]],
     about: "For a tab on another machine, the chat asks before it installs the Flockbook helper there. Never: it does not ask, and nothing runs there. To remove a helper that is already there, choose Ask first." },
   { key: "summaries", title: "Summaries", choices: [["off", "Off", "off"], ["on", "On", "on"]],
@@ -82,7 +84,7 @@ export function modelMatches(models, typed, saved) {
 
 // The sidebar's sections; `parts`: [heading, setting keys] in order.
 export const SECTIONS = [
-  { id: "general", label: "General", icon: "sliders", parts: [["CHAT", ["text_size", "status_row"]], ["SIDEBAR", ["compact_workspaces"]], ["KEYS", ["palette"]], ["HISTORY", ["history"]], ["PULL REQUESTS", ["pr_status"]], ["WHAT AGENTS DID", ["summaries", "summary_by", "summary_model"]], ["USAGE", ["quota", "quota_notice"]], ["OTHER MACHINES", ["remote_helper"]]] },
+  { id: "general", label: "General", icon: "sliders", parts: [["CHAT", ["text_size", "status_row"]], ["SIDEBAR", ["compact_workspaces", "expandable_workspaces"]], ["KEYS", ["palette"]], ["HISTORY", ["history"]], ["PULL REQUESTS", ["pr_status"]], ["WHAT AGENTS DID", ["summaries", "summary_by", "summary_model"]], ["USAGE", ["quota", "quota_notice"]], ["OTHER MACHINES", ["remote_helper"]]] },
   { id: "phone", label: "Phone page", icon: "phone" },
   { id: "updates", label: "Updates", icon: "refresh", parts: [["UPDATES", ["check_updates"]]] },
 ];

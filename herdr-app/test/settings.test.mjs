@@ -52,9 +52,21 @@ beforeEach(() => {
 const opt = (el, key, value) => byId(el, `set-${key}-${value}`);
 const press = (el) => el._h.on_click({}, fakeCx());
 
+test("sidebar options save independently and preserve other settings", async () => {
+  file = JSON.stringify({ mine: 1 });
+  await loadConfig();
+  const view = new SettingsView(fakeCx());
+  for (const [key, value] of [["compact_workspaces", "on"], ["expandable_workspaces", "on"], ["compact_workspaces", "off"]]) {
+    press(opt(view.render(fakeCx()), key, value));
+    await new Promise(r => setTimeout(r, 5));
+    assert.equal(setting(key), value);
+  }
+  assert.deepEqual(JSON.parse(file), { mine: 1, compact_workspaces: "off", expandable_workspaces: "on" });
+});
+
 test("no config.json: every setting is its default, and nothing is written", async () => {
   await loadConfig();
-  assert.deepEqual(DEFAULTS, { check_updates: true, status_row: "show", remote_helper: "ask", phone_read_only: false, text_size: "default", summaries: "off", summary_by: "own", summary_model: "", quota: "on", quota_notice: "on", quota_pin: "auto", palette: "on", history: "on", pr_status: "on", compact_workspaces: "off" });
+  assert.deepEqual(DEFAULTS, { check_updates: true, status_row: "show", remote_helper: "ask", phone_read_only: false, text_size: "default", summaries: "off", summary_by: "own", summary_model: "", quota: "on", quota_notice: "on", quota_pin: "auto", palette: "on", history: "on", pr_status: "on", compact_workspaces: "off", expandable_workspaces: "off" });
   for (const [k, v] of Object.entries(DEFAULTS)) assert.equal(setting(k), v, k);
   assert.equal(configBad(), false);
   assert.equal(log.writes.length, 0, "opening Flockbook never creates the file");
@@ -196,7 +208,7 @@ test("settings layout: a click, Enter or Space on a section shows it; every sett
     assert.equal(byId(el, `set-nav-${id}`)._a.bg, "#selected");
     for (const key of [...SETTINGS.map((s) => s.key), "summary_model", "phone"]) if (byId(byId(el, "settings-root"), `set-${key}`)) (where[key] ??= []).push(id);
   }
-  assert.deepEqual(where, { text_size: ["general"], status_row: ["general"], compact_workspaces: ["general"], palette: ["general"], history: ["general"], pr_status: ["general"], summaries: ["general"], quota: ["general"], quota_notice: ["general"], remote_helper: ["general"], phone: ["phone"], check_updates: ["updates"] });
+  assert.deepEqual(where, { text_size: ["general"], status_row: ["general"], compact_workspaces: ["general"], expandable_workspaces: ["general"], palette: ["general"], history: ["general"], pr_status: ["general"], summaries: ["general"], quota: ["general"], quota_notice: ["general"], remote_helper: ["general"], phone: ["phone"], check_updates: ["updates"] });
 });
 
 test("settings layout: a row is the title and its line on the left, the control on the right", async () => {

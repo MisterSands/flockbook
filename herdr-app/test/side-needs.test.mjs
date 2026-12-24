@@ -30,6 +30,97 @@ test("compact rows are optional in both sidebars", () => {
   }
 });
 
+test("turning off expansion hides saved rows and restores workspace selection without changing density", () => {
+  const view = new SideView(fakeCx());
+  fake.shared["flockbook.expandedSpaces"] = ["sp1"];
+  for (const value of [undefined, "on", "off"]) {
+    fake.shared["flockbook.config"] = { file: { compact_workspaces: "on", expandable_workspaces: value } };
+    const el = view.render(fakeCx());
+    assert.equal(byId(el, "space-sp1")._a.h, 28);
+    assert.equal(!!byId(el, "agents-toggle-sp1"), value === "on");
+    assert.equal(!!byId(el, "side-agent-t1"), value === "on");
+    assert.equal(byId(el, "space-sp1")._a.bg, value === "on" ? "#chrome" : "#selected");
+  }
+});
+
+test("hover initials to expand a workspace, open a named agent and collapse without selecting the workspace", () => {
+  fake.shared["flockbook.config"] = { file: { expandable_workspaces: "on" } };
+  fake.spaces.push(space("empty", { name: "No agents", active: false }));
+  fake.agents[1].pane_name = "Build runner";
+  const cx = { ...fakeCx(), stop_propagation() {} }, view = new SideView(cx);
+  const render = () => view.render(cx);
+  const toggle = () => byId(render(), "agents-toggle-sp1");
+  assert.equal(byId(render(), "agents-toggle-empty"), null);
+  assert.equal(textOf(toggle()), "FB");
+  toggle()._h.on_hover(true, cx);
+  assert.equal(textOf(toggle()), "+");
+  toggle()._h.on_click({}, cx);
+  assert.equal(textOf(toggle()), "−");
+  assert.equal(log.run.length, 0);
+  toggle()._h.on_hover(false, cx);
+  assert.equal(textOf(toggle()), "FB");
+  assert.match(textOf(byId(render(), "side-agent-t1")), /fix login/);
+  assert.equal(byId(render(), "side-agent-t3"), null);
+  const named = byId(render(), "side-agent-t2");
+  assert.match(textOf(named), /Build runner/);
+  named._h.on_click({}, cx);
+  assert.equal(fake.shared[KEY_AGENT], "t2");
+  toggle()._h.on_click({}, cx);
+  assert.equal(byId(render(), "side-agent-t1"), null);
+});
+
+test("expanded sidebar highlights only the current agent and follows tab changes", () => {
+  fake.shared["flockbook.config"] = { file: { expandable_workspaces: "on" } };
+  const cx = { ...fakeCx(), stop_propagation() {} }, view = new SideView(cx);
+  fake.shared["flockbook.expandedSpaces"] = ["sp1", "sp2"];
+  const row = id => byId(view.render(cx), "agent-content-" + id);
+  byId(view.render(cx), "side-agent-t2")._h.on_click({}, cx);
+  const outer = byId(view.render(cx), "side-agent-t2");
+  assert.equal(outer._a.bg, undefined);
+  assert.equal(outer._a.pl, 32);
+  assert.equal(row("t2")._a.pl, undefined);
+  assert.equal(row("t2")._a.bg, "#selected");
+  const header = () => byId(view.render(cx), "space-sp1")._a.bg;
+  assert.equal(header(), "#chrome");
+  const toggle = () => byId(view.render(cx), "agents-toggle-sp1")._h.on_click({}, cx);
+  toggle();
+  assert.equal(header(), "#selected");
+  toggle();
+  assert.equal(header(), "#chrome");
+  assert.equal(row("t2")._a.text_color, "#foreground");
+  assert.equal(row("t1")._a.bg, undefined);
+  fake.spaces[0].tabs = [{ id: "tb-t1", active: true }];
+  assert.equal(row("t1")._a.bg, "#selected");
+  assert.equal(row("t2")._a.bg, undefined);
+  assert.equal(row("t3")._a.bg, undefined);
+  fake.shared["flockbook.screen"] = "overview";
+  assert.equal(row("t1")._a.bg, undefined);
+  assert.equal(header(), "#selected");
+});
+
+test("show nested live helpers once, peek a remote helper and follow a kept child to chat", () => {
+  fake.shared["flockbook.config"] = { file: { expandable_workspaces: "on" } };
+  fake.agents = [agent("ghost/t2", "blocked"), agent("ghost/t1", "working")];
+  fake.terminals = [
+    {address:"ghost/t2", parent:"ghost/t1", name:"Reviewer", state:"live"},
+    {address:"ghost/t3", parent:"ghost/t2", name:"Test writer", state:"live", status:"working"},
+    {address:"ghost/t4", parent:"ghost/t1", name:"Finished", state:"exited"},
+  ];
+  const cx = { ...fakeCx(), stop_propagation() {} }, view = new SideView(cx);
+  byId(view.render(cx), "agents-toggle-sp1")._h.on_click({}, cx);
+  const el = new SideView(cx).render(cx);
+  const labels = textOf(byId(el, "spaces"));
+  assert.match(labels, /Reviewer.*Test writer/);
+  assert.equal(labels.match(/Reviewer/g).length, 1);
+  assert.doesNotMatch(labels, /Finished/);
+  byId(el, "side-agent-ghost/t3")._h.on_click({}, cx);
+  assert.deepEqual(log.run.at(-1), ["terminal.peek", { terminal:"ghost/t3" }]);
+  byId(el, "side-agent-ghost/t2")._h.on_click({}, cx);
+  assert.equal(fake.shared[KEY_AGENT], "ghost/t2");
+  fake.terminals[1].state = "exited";
+  assert.equal(byId(view.render(cx), "side-agent-ghost/t3"), null);
+});
+
 test("tab marks: up to 5 shown, else 3 and +N; monograms", () => {
   assert.equal(tabMarks([tab(1, "done"), tab(2, null)]).shown.length, 1);
   assert.deepEqual([tabMarks(Array(6).fill(tab(1, "done"))).shown.length, tabMarks(Array(6).fill(tab(1, "done"))).more], [3, 3]);
