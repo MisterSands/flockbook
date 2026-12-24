@@ -121,6 +121,24 @@ test("show nested live helpers once, peek a remote helper and follow a kept chil
   assert.equal(byId(view.render(cx), "side-agent-ghost/t3"), null);
 });
 
+test("highlighting works independently of expansion and includes live helpers", () => {
+  const cx = fakeCx(), view = new SideView(cx);
+  const header = () => byId(view.render(cx), "space-sp1");
+  const file = { highlight_workspaces: "on" };
+  fake.shared["flockbook.config"] = { file };
+  assert.equal(header().kids[0]._a.border_color, "#foreground");
+  assert.equal(byId(view.render(cx), "agents-toggle-sp1"), null);
+  assert.equal(byId(view.render(cx), "side-agent-t2"), null);
+  fake.agents[1].status = "done";
+  assert.equal(header().kids[0]._a.border_color, undefined);
+  assert.equal(header().kids[1]._a.text_color, "#muted");
+  fake.terminals = [{ address: "t4", parent: "t2", state: "live", status: "working" }];
+  assert.equal(header().kids[0]._a.border_color, "#foreground");
+  file.highlight_workspaces = "off";
+  assert.equal(header().kids[0]._a.border_color, undefined);
+  assert.equal(header()._a.bg, "#selected");
+});
+
 test("tab marks: up to 5 shown, else 3 and +N; monograms", () => {
   assert.equal(tabMarks([tab(1, "done"), tab(2, null)]).shown.length, 1);
   assert.deepEqual([tabMarks(Array(6).fill(tab(1, "done"))).shown.length, tabMarks(Array(6).fill(tab(1, "done"))).more], [3, 3]);

@@ -111,10 +111,11 @@ export class SideView {
     // "Workspaces" heading and the right edges (badge, marks, +) line up.
     const list = spaces();
     const compact = setting("compact_workspaces") === "on";
+    const highlight = setting("highlight_workspaces") === "on";
     const expandable = setting("expandable_workspaces") === "on";
     const expanded = new Set(expandable ? shared(EXPANDED) ?? [] : []);
-    const all = expandable ? agents() : [];
-    const tree = expanded.size ? agentTree(all, terminals()) : null;
+    const all = expandable || highlight ? agents() : [];
+    const tree = expanded.size || highlight ? agentTree(all, terminals()) : null;
     const selected = expanded.size && (screen === "chat" || screen === "tab") ? currentAgent() : null;
     const agentHeight = compact ? 24 : 28;
     const agentRow = ({ address, depth, name, status, pane }, on) =>
@@ -138,13 +139,15 @@ export class SideView {
       const { shown, more } = tabMarks(s.tabs ?? []);
       const line = lineOn?.id === s.id ? lineOn : null;
       const members = all.filter(a => a.space === s.id);
-      const open = members.length > 0 && expanded.has(s.id);
-      const rows = open ? tree(members, s.id) : [];
-      const selectedRow = s.active && selected ? rows.find(row => row.address === selected.address) : null;
+      const open = expandable && members.length > 0 && expanded.has(s.id);
+      const rows = (open || highlight) && members.length ? tree(members, s.id) : [];
+      const working = highlight && rows.some(row => row.status === "working");
+      const selectedRow = open && s.active && selected ? rows.find(row => row.address === selected.address) : null;
       const headerSelected = s.active && !selectedRow;
-      const hovering = members.length && this.hovered === s.id && !dragging;
-      const initials = monogramChip(t, hovering ? (open ? "\u2212" : "+") : monogram(s.name), { strong: headerSelected });
-      if (members.length) {
+      const hovering = expandable && members.length && this.hovered === s.id && !dragging;
+      const initials = monogramChip(t, hovering ? (open ? "\u2212" : "+") : monogram(s.name), { strong: headerSelected && !highlight });
+      if (working) initials.border(1).border_color(t.foreground).text_color(t.foreground);
+      if (expandable && members.length) {
         initials.id("agents-toggle-" + s.id).cursor_pointer().tooltip(open ? "Hide agents" : "Show agents")
           .on_mouse_down("left", stop)
           .on_hover((inside, cx) => {
@@ -179,11 +182,11 @@ export class SideView {
         // A space where nothing waits or works reads quieter.
         .child(initials)
         .child(div().flex_1().min_w(0).truncate().text_size(13).when(headerSelected, (el) => el.font_weight(500))
-          .text_color(s.active || (s.tabs ?? []).some((x) => x.status === "blocked" || x.status === "working") ? t.foreground : t.muted).child(s.name))
+          .text_color((highlight ? working : s.active || (s.tabs ?? []).some((x) => x.status === "blocked" || x.status === "working")) ? t.foreground : t.muted).child(s.name))
         .child(h_flex().gap(3).items_center().flex_none()
           .children(shown.map((tab) => statusMark(tab.status, t, 12)))
           .when(more > 0, (el) => el.child(div().min_w(18).text_right().text_size(11).text_color(t.muted).child(`+${more}`))));
-      return [header, ...rows.map(row => agentRow(row, row === selectedRow))];
+      return open ? [header, ...rows.map(row => agentRow(row, row === selectedRow))] : [header];
     };
 
     // The header: the sidebar button right of the window buttons, where the top bar has it while
