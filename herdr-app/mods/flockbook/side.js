@@ -72,12 +72,13 @@ export class SideView {
     // Every row: 10 px in, a 22 px icon or monogram column, then the label, so the labels, the
     // "Workspaces" heading and the right edges (badge, marks, +) line up.
     const list = spaces();
+    const compact = setting("compact_workspaces") === "on";
     const dragging = drag.shown;
     const lineOn = dragging && dropPlace(list, dragging) >= 0 ? dragging.target : null;
     const space = (s) => {
       const { shown, more } = tabMarks(s.tabs ?? []);
       const line = lineOn?.id === s.id ? lineOn : null;
-      return h_flex().id(`space-${s.id}`).relative().h(34).px(10).gap(9).items_center().rounded(7)
+      return h_flex().id(`space-${s.id}`).relative().h(compact ? 28 : 34).px(10).gap(9).items_center().rounded(7)
         .bg(s.active ? t.selected : t.chrome).when(!dragging, (el) => el.hover((x) => x.bg(s.active ? t.selected : t.hover)))
         .when(dragging?.id === s.id, (el) => el.opacity(0.45))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); drag.press(s.id, e); })

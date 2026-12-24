@@ -17,6 +17,19 @@ beforeEach(() => {
   fake.agents = [agent("t1", "blocked", { tab_name: "fix login" }), agent("t2", "working"), agent("t3", "blocked", { space: "sp2", space_name: "api" })];
 });
 
+test("compact rows are optional in both sidebars", () => {
+  for (const peek of [false, true]) {
+    fake.props = { peek };
+    const view = new SideView(fakeCx());
+    for (const [value, height] of [[undefined, 34], ["on", 28], ["off", 34]]) {
+      fake.shared["flockbook.config"] = { file: { compact_workspaces: value } };
+      const row = byId(view.render(fakeCx()), "space-sp1");
+      assert.equal(row._a.h, height);
+      assert.match(textOf(row), /flock book/);
+    }
+  }
+});
+
 test("tab marks: up to 5 shown, else 3 and +N; monograms", () => {
   assert.equal(tabMarks([tab(1, "done"), tab(2, null)]).shown.length, 1);
   assert.deepEqual([tabMarks(Array(6).fill(tab(1, "done"))).shown.length, tabMarks(Array(6).fill(tab(1, "done"))).more], [3, 3]);

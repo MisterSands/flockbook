@@ -5,6 +5,8 @@ One short line: what this release is about.
 
 ### ✨ New
 
+- In the Herdr app, turn on Compact workspace rows in Flockbook settings to fit more spaces in the sidebar.
+
 ### 🔒 Security
 
 ### 🐛 Bug Fixes
