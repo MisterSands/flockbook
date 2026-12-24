@@ -84,7 +84,8 @@ export function modelMatches(models, typed, saved) {
 
 // The sidebar's sections; `parts`: [heading, setting keys] in order.
 export const SECTIONS = [
-  { id: "general", label: "General", icon: "sliders", parts: [["CHAT", ["text_size", "status_row"]], ["SIDEBAR", ["compact_workspaces", "expandable_workspaces"]], ["KEYS", ["palette"]], ["HISTORY", ["history"]], ["PULL REQUESTS", ["pr_status"]], ["WHAT AGENTS DID", ["summaries", "summary_by", "summary_model"]], ["USAGE", ["quota", "quota_notice"]], ["OTHER MACHINES", ["remote_helper"]]] },
+  { id: "general", label: "General", icon: "sliders", parts: [["CHAT", ["text_size", "status_row"]], ["KEYS", ["palette"]], ["HISTORY", ["history"]], ["PULL REQUESTS", ["pr_status"]], ["WHAT AGENTS DID", ["summaries", "summary_by", "summary_model"]], ["USAGE", ["quota", "quota_notice"]], ["OTHER MACHINES", ["remote_helper"]]] },
+  { id: "sidebar", label: "Sidebar", icon: "sidebar", parts: [["WORKSPACES", ["compact_workspaces", "expandable_workspaces"]]] },
   { id: "phone", label: "Phone page", icon: "phone" },
   { id: "updates", label: "Updates", icon: "refresh", parts: [["UPDATES", ["check_updates"]]] },
 ];
