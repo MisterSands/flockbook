@@ -287,6 +287,17 @@ mod tests {
         assert!(name_ok("img-1_A") && !name_ok("") && !name_ok("../x") && !name_ok(&"a".repeat(33)));
     }
 
+    /// The line breaks in the middle of an image: the next try, of it or of another one, goes through.
+    #[test]
+    fn a_broken_image_does_not_stop_the_next_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let up = |name: &str, part: usize| attach(dir.path(), name, part, 2, "QUFB", Instant::now(), SystemTime::now()).map(|_| ());
+        assert_eq!(up("broken", 0), Ok(()));
+        assert_eq!(up("broken", 0), Ok(()), "the same one again");
+        assert_eq!(up("another", 0), Ok(()), "another one");
+        assert!(up("broken", 1).is_err(), "parts of one image still come in order");
+    }
+
     #[test]
     fn the_purge_removes_only_its_own() {
         let dir = tempfile::tempdir().unwrap();

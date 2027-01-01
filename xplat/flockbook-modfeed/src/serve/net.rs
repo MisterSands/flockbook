@@ -224,7 +224,33 @@ fn page(s: &mut TcpStream, head: &Head) {
     }
 }
 
-fn api(s: &mut TcpStream, head: &Head, mut body: Vec<u8>, settings: &Settings) {
+/// Why a body is not whole: nobody sent more, or the other end hung up.
+#[derive(Debug, PartialEq)]
+enum Cut {
+    Late,
+    Gone,
+}
+
+/// The rest of a body of `len` bytes, after what came with the head.
+fn read_body(s: &mut TcpStream, mut body: Vec<u8>, len: usize, quiet: Duration, max: Duration) -> Result<Vec<u8>, Cut> {
+    let start = Instant::now();
+    let mut chunk = [0u8; 16 * 1024];
+    while body.len() < len {
+        if start.elapsed() > quiet.min(max) {
+            return Err(Cut::Late);
+        }
+        match s.read(&mut chunk) {
+            Ok(0) => return Err(Cut::Gone),
+            Ok(n) => body.extend_from_slice(&chunk[..n]),
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
+            Err(_) => return Err(Cut::Gone),
+        }
+    }
+    body.truncate(len);
+    Ok(body)
+}
+
+fn api(s: &mut TcpStream, head: &Head, body: Vec<u8>, settings: &Settings) {
     let Some(len) = head.header("content-length").and_then(|l| l.parse::<usize>().ok()) else {
         text(s, "411 Length Required", "Content-Length needed");
         return;
@@ -233,20 +259,10 @@ fn api(s: &mut TcpStream, head: &Head, mut body: Vec<u8>, settings: &Settings) {
         text(s, "413 Content Too Large", "Too large");
         return;
     }
-    let start = Instant::now();
-    let mut chunk = [0u8; 16 * 1024];
-    while body.len() < len {
-        if start.elapsed() > HELLO_TIMEOUT {
-            return;
-        }
-        match s.read(&mut chunk) {
-            Ok(0) => return,
-            Ok(n) => body.extend_from_slice(&chunk[..n]),
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
-            Err(_) => return,
-        }
-    }
-    body.truncate(len);
+    let body = match read_body(s, body, len, HELLO_TIMEOUT, HELLO_TIMEOUT) {
+        Ok(b) => b,
+        Err(_) => return,
+    };
     let Ok(text_body) = String::from_utf8(body) else {
         text(s, "400 Bad Request", "Not UTF-8");
         return;
@@ -317,6 +333,41 @@ fn socket_loop(mut s: TcpStream, head: &Head, rest: Vec<u8>, settings: &Settings
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A phone on a slow line: what keeps coming is waited for, however long it takes in all up to the limit. Only a line
+    /// that has gone quiet is given up.
+    #[test]
+    fn a_slow_body_is_waited_for_and_a_quiet_one_is_not() {
+        let listener = bind(0).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (ms, long) = (Duration::from_millis, Duration::from_secs(30));
+        let take = |pieces: usize, every: Duration, quiet: Duration, max: Duration, stays: bool| {
+            let sender = std::thread::spawn(move || {
+                let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+                for _ in 0..pieces {
+                    if c.write_all(&[b'a'; 100]).is_err() {
+                        return;
+                    }
+                    std::thread::sleep(every);
+                }
+                if stays {
+                    let _ = c.read(&mut [0u8; 1]);
+                }
+            });
+            let (mut s, _) = listener.accept().unwrap();
+            s.set_read_timeout(Some(ms(20))).unwrap();
+            let out = read_body(&mut s, b"head".to_vec(), 1004, quiet, max);
+            drop(s);
+            sender.join().unwrap();
+            out
+        };
+        assert_eq!(take(3, ms(10), ms(300), long, true), Err(Cut::Late), "gone quiet");
+        assert_eq!(take(10, ms(100), long, ms(300), true), Err(Cut::Late), "not whole in time");
+        assert_eq!(take(3, ms(10), long, long, false), Err(Cut::Gone), "hung up");
+        // Longer in all than it may be quiet.
+        let whole = take(10, ms(150), ms(1000), long, true).expect("it kept coming");
+        assert!(whole.len() == 1004 && whole.starts_with(b"heada"));
+    }
 
     /// A connection thread that panics gives its place back: after more panics than places, a new connection is
     /// still taken.
