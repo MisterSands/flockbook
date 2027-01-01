@@ -31,5 +31,6 @@ One short line: what this release is about.
 - Chat (Herdr app, phone page and Mac app, Claude Code 2.1.358): a message sent while Claude works shows as queued again. Before, it left the chat after 20 seconds although Claude still had it.
 - Herdr app: the first click on Needs you, Overview or History after a start no longer jumps back to the chat.
 - Herdr app: Rename… on a chat changes its name in the sidebar's agent list too, also when its terminal was started with a name of its own.
+- Phone page (Herdr app): pictures go through on a slow mobile line. Before, they stopped with "The helper answered 502" when a part took longer than ten seconds, and the next try was refused too.
 
 ### ⚙️ Changes

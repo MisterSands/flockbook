@@ -195,7 +195,8 @@ fn bad(why: &str) -> Refusal {
 /// The checks are the Mac hub's, in its order: name, parts, order, the part's size before decoding, the window.
 pub fn attach(dir: &Path, name: &str, part: usize, parts: usize, data: &str, now: Instant, wall: SystemTime) -> Result<Option<Value>, Refusal> {
     let mut st = state();
-    let open = st.open.take();
+    // The first part begins anew: an image whose line broke in the middle is not held against the next try.
+    let open = st.open.take().filter(|_| part != 0);
     if !name_ok(name) {
         return Err(bad("Upload names are 1-32 letters, digits, _ or -."));
     }

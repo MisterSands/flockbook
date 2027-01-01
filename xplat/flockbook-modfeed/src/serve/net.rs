@@ -25,6 +25,10 @@ pub const MAX_BODY: usize = 1 << 20;
 pub const MAX_CONNECTIONS: usize = 32;
 /// A socket that has not said hello by then is closed; a head that does not end by then too.
 pub const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
+/// A request's body has this long between two pieces, and this long in all. A part of a picture is up to 640 KiB: from a
+/// phone on a slow line it takes far longer than a head, and only a line that has gone quiet is given up.
+pub const BODY_QUIET: Duration = Duration::from_secs(20);
+pub const BODY_MAX: Duration = Duration::from_secs(180);
 /// A message (or a response) that is not written by then ends the connection: the peer stopped reading. A deadline
 /// for the whole write, not per call: a peer that takes a few bytes now and then keeps a per-call timeout from firing.
 pub const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -224,24 +228,29 @@ fn page(s: &mut TcpStream, head: &Head) {
     }
 }
 
-/// Why a body is not whole: nobody sent more, or the other end hung up.
+/// Why a body is not whole: too slow (`read_body`), or the other end hung up.
 #[derive(Debug, PartialEq)]
 enum Cut {
     Late,
     Gone,
 }
 
-/// The rest of a body of `len` bytes, after what came with the head.
+/// The rest of a body of `len` bytes, after what came with the head. `Late`: nothing more came for `quiet`, or it is not
+/// whole after `max`.
 fn read_body(s: &mut TcpStream, mut body: Vec<u8>, len: usize, quiet: Duration, max: Duration) -> Result<Vec<u8>, Cut> {
     let start = Instant::now();
+    let mut heard = start;
     let mut chunk = [0u8; 16 * 1024];
     while body.len() < len {
-        if start.elapsed() > quiet.min(max) {
+        if heard.elapsed() > quiet || start.elapsed() > max {
             return Err(Cut::Late);
         }
         match s.read(&mut chunk) {
             Ok(0) => return Err(Cut::Gone),
-            Ok(n) => body.extend_from_slice(&chunk[..n]),
+            Ok(n) => {
+                body.extend_from_slice(&chunk[..n]);
+                heard = Instant::now();
+            }
             Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
             Err(_) => return Err(Cut::Gone),
         }
@@ -259,9 +268,11 @@ fn api(s: &mut TcpStream, head: &Head, body: Vec<u8>, settings: &Settings) {
         text(s, "413 Content Too Large", "Too large");
         return;
     }
-    let body = match read_body(s, body, len, HELLO_TIMEOUT, HELLO_TIMEOUT) {
+    let body = match read_body(s, body, len, BODY_QUIET, BODY_MAX) {
         Ok(b) => b,
-        Err(_) => return,
+        // Said, not just hung up on: a proxy in front (Tailscale) makes a 502 of a silent end.
+        Err(Cut::Late) => return text(s, "408 Request Timeout", "Too slow"),
+        Err(Cut::Gone) => return,
     };
     let Ok(text_body) = String::from_utf8(body) else {
         text(s, "400 Bad Request", "Not UTF-8");
